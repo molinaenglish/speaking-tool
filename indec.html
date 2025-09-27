@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Speaking Class Tool</title>
+    <style>
+        /* Core styles for app-like behavior */
+        html, body {
+            height: 100%;
+            width: 100%;
+            margin: 0;
+            padding: 0;
+            overflow: hidden; /* Prevents the main page from scrolling */
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            overscroll-behavior: contain; /* Prevents pull-to-refresh and scroll chaining */
+        }
+        
+        #container {
+            display: flex;
+            flex-direction: column; /* Arrange items vertically */
+            height: 100%;
+            width: 100%;
+            max-width: 600px; /* Controls the max width of the *app content* on larger screens */
+            margin: 0 auto; /* Centers the container horizontally */
+            background-color: white;
+            padding: 15px;
+            box-sizing: border-box; /* Include padding in height/width calculation */
+            border-radius: 10px; /* Added for a more app-like panel look on wider screens */
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1); /* Added for a more app-like panel look on wider screens */
+        }
+
+        /* Prompt Randomizer Section */
+        #prompt-section {
+            display: flex;
+            flex-direction: column;
+            text-align: center;
+            flex-grow: 1; /* This makes the prompt section fill available vertical space */
+            min-height: 0; /* Important fix for flex-grow in some browsers */
+            padding-top: 15px; /* Added padding to compensate for removed image margin */
+        }
+        #prompt-display {
+            background-color: #f9f9f9;
+            border: 1px dashed #ccc;
+            border-radius: 8px;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            white-space: pre-wrap;
+            font-size: 1.1rem;
+            color: #333;
+            line-height: 1.6;
+            flex-grow: 1; /* The display box itself grows to fill the section */
+            overflow-y: auto; /* Enables internal scrolling if content overflows */
+            -webkit-overflow-scrolling: touch; /* Smoother scrolling on iOS */
+        }
+        #status {
+            margin-top: 10px;
+            font-weight: bold;
+            color: #555;
+            font-size: 0.9rem;
+        }
+        #prompt-controls {
+            margin-top: 10px;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
+        /* Timer Section */
+        #timer-section {
+            margin-top: 15px;
+            padding-top: 15px;
+            border-top: 1px solid #eee;
+            flex-shrink: 0; /* Prevents timers from shrinking */
+        }
+        #timer-buttons {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+        
+        /* General Button Styling */
+        button {
+            padding: 12px 15px;
+            font-size: 0.9rem;
+            font-weight: bold;
+            cursor: pointer;
+            border: none;
+            border-radius: 5px;
+            transition: background-color 0.2s, transform 0.1s;
+            width: 100%; 
+            box-sizing: border-box;
+        }
+        button:active {
+            transform: scale(0.98);
+        }
+
+        #new-prompt-btn { background-color: #007bff; color: white; }
+        #new-prompt-btn:hover { background-color: #0056b3; }
+        #new-prompt-btn:disabled { background-color: #a0c7e4; cursor: not-allowed; }
+        #reset-prompts-btn { background-color: #6c757d; color: white; }
+        #reset-prompts-btn:hover { background-color: #5a6268; }
+
+        .timer-btn { background-color: #28a745; color: white; }
+        .timer-btn:hover { background-color: #218838; }
+        .timer-btn.paused { background-color: #ffc107; color: #212529; }
+        .timer-btn.paused:hover { background-color: #e0a800; }
+        #reset-timers-btn { background-color: #dc3545; color: white; }
+        #reset-timers-btn:hover { background-color: #c82333; }
+
+    </style>
+</head>
+<body>
+
+<div id="container">
+    
+    <div id="prompt-section">
+        <div id="prompt-display">Click "Get New Prompt" to start!</div>
+        <div id="status"></div>
+        <div id="prompt-controls">
+            <button id="new-prompt-btn">Get New Prompt</button>
+            <button id="reset-prompts-btn">Reset Prompts</button>
+        </div>
+    </div>
+
+    <div id="timer-section">
+        <div id="timer-buttons">
+            <button id="topic-timer-btn" class="timer-btn">Topic Task</button>
+            <button id="collab-timer-btn" class="timer-btn">Collaborative Task</button>
+            <button id="convo-timer-btn" class="timer-btn">Conversation Task</button>
+            <button id="reset-timers-btn">Reset Timers</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // --- PROMPT RANDOMIZER LOGIC ---
+    const allPrompts = [
+        `1. Topic discussion task.
+2. Collaborative task: "I feel like I can't afford basic things nowadays. Everything is so much more expensive than it used to be."
+3. Conversation task: "Would you rather work in an office or outdoors?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My wife and I are retiring soon. We're thinking of moving to a different area, but we're worried the change might be too big."
+3. Conversation task: "What is your opinion about climate change?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "There's an old empty building nearby. I've seen children playing there, but it doesn't look very safe."
+3. Conversation task: "Does money change people's values?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My friend recently moved to a flat that is very close to an airport. Now he regrets it."
+3. Conversation task: "Would you enjoy being famous?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My wife works at night and sleeps in the morning, but it is very loud outside because of the traffic."
+3. Conversation task: "Are there parts of your country that are richer than others?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My sister doesn't like Christmas. She says it's a commercial holiday and doesn't want to be a part of it."
+3. Conversation task: "Which customs do foreigners enjoy in your country?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "One of my colleagues is always late to her shift and I have to cover for her until she arrives. I'm not happy about this."
+3. Conversation task: "What values do you consider important in a friend?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My daughter doesn't watch TV. She thinks they show too many adverts."
+3. Conversation task: "What's more important in a job: experience or qualifications?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "It's my holidays soon, but I wasn't able to save money for it this year."
+3. Conversation task: "What was one of the last natural disaster in your country?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My niece has recently started her first job. She complains about the pay, she's getting the minimum wage."
+3. Conversation task: "What are some advantages of being famous?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I bought a new iPad because I need it for work. My 10-year-old son is now trying to teach me how to use it."
+3. Conversation task: "Is it important for you to have a high salary?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I'm going to a job interview tomorrow and I'm a bit nervous about it."
+3. Conversation task: "Is renewable energy better for the environment?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My son is always playing games online. I wish he would go outdoors with his friends sometimes."
+3. Conversation task: "Do you think young people should always respect old people?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "The company where I work is moving to China, so I might have to find a new job."
+3. Conversation task: "Are professional sports people influential in your country?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My brother wants to buy a new car. He wants an electric one, but I'm not sure this is a good idea."
+3. Conversation task: "A lot of people expect a high level of living standards. Is it realistic?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My father has recently won a lottery prize. Now that he's rich, he wants to donate all the money to a charity."
+3. Conversation task: "Is there discrimination where you live?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My daughter is on a holiday trip in Mexico. We spoke on the phone yesterday, she told me she loves it there and doesn't want to come back home."
+3. Conversation task: "What values should parents teach to their children?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I've been offered a promotion at work, but I'm not sure I want to accept it."
+3. Conversation task: "Is it a good idea to make friends at work?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My son wants to take a gap year before going to university, but I'm not sure it's a good idea."
+3. Conversation task: "Do you think famous artists have too much influence on teens?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I'm thinking of changing my degree at university to study software engineering."
+3. Conversation task: "Is it essential to have a lot of money to live a good life?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My cousin lost her job last week. I think she won't be able to pay for her bills soon."
+3. Conversation task: "Do you follow celebrity news?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My mother retired, she's always travelling the world. I've only seen her on videocalls since last year."
+3. Conversation task: "Would you consider moving abroad for a job?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My best friend eats fast food everyday. I'm not sure that's very healthy."
+3. Conversation task: "Does recycling have a positive impact on the environment?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My friend has recently emancipated. Now she has her own place, but she feels lonely."
+3. Conversation task: "What is more important for you, your job or your social life?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I've been invited to a party next weekend, but I'm not sure I want to go."
+3. Conversation task: "Are there big music festivals or concerts where you live?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I often pass people in need on the street, but I never give them any money."
+3. Conversation task: "What's for you the worst environmental problem where you live?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "It's my wedding anniversary next month and I want to throw a big party, but my wife prefers to do something romantic."
+3. Conversation task: "What is a good age to start your working life?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I think the living standards in my town are terrible. It used to be such a better place to live."
+3. Conversation task: "Is there a lot of pollution where you live?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I've been offered a very nice job in Madrid, but I'm not sure I want to accept it because moving to the city would be a huge change in my life."
+3. Conversation task: "If you were a celebrity, what would be difficult in your life?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My son is 18 and hates school. He wants to drop out and start looking for a job."
+3. Conversation task: "Do you think it is fair that footballers earn so much money?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I want to learn Spanish, but I don't know how to get started."
+3. Conversation task: "How do you feel about working 40 hours a week?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My girlfriend has a new iPhone. Now she's always using it."
+3. Conversation task: "Do you spend more time with your friends or with your family?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My wife wants to go to Rome on our next holiday, but I don't want to go there. I prefer going to the beach."
+3. Conversation task: "Do you think celebrities deserve all the attention they get?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I watch the news on TV, but I might stop doing it. It's so depressing!"
+3. Conversation task: "Do you think life in the city is better than life in the countryside?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I have a difficult exam next week and I'm very nervous about it."
+3. Conversation task: "Is it important to learn a foreign language?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My friend thinks that her daughter should have a part-time job during her summer holidays, but I'm not sure it's a good idea."
+3. Conversation task: "Do you think the living standards are good where you live?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My friend has recently moved to a very small studio apartment. Now he's not happy there."
+3. Conversation task: "Is it better to have brothers and sisters or to be an only child?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "I've been offered a promotion at work, but I'm not sure I want to accept it."
+3. Conversation task: "Is it a good idea to make friends at work?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My daughter doesn't watch TV. She thinks they show too many adverts."
+3. Conversation task: "What's more important in a job: experience or qualifications?"`,
+        `1. Topic discussion task.
+2. Collaborative task: "My brother wants to buy a new car. He wants an electric one, but I'm not sure this is a good idea."
+3. Conversation task: "A lot of people expect a high level of living standards. Is it realistic?"`
+    ];
+
+    let availablePrompts = [];
+    const promptDisplay = document.getElementById('prompt-display');
+    const newPromptBtn = document.getElementById('new-prompt-btn');
+    const resetPromptsBtn = document.getElementById('reset-prompts-btn');
+    const statusDisplay = document.getElementById('status');
+    const totalPrompts = allPrompts.length;
+
+    function resetPrompts() {
+        availablePrompts = [...allPrompts];
+        promptDisplay.textContent = 'Click "Get New Prompt" to start!';
+        promptDisplay.style.textAlign = 'center';
+        newPromptBtn.disabled = false;
+        updateStatus();
+    }
+
+    function getNewPrompt() {
+        if (availablePrompts.length === 0) {
+            promptDisplay.textContent = "You've gone through all the prompts! Please reset.";
+            newPromptBtn.disabled = true;
+            updateStatus();
+            return;
+        }
+        const randomIndex = Math.floor(Math.random() * availablePrompts.length);
+        const selectedPrompt = availablePrompts[randomIndex];
+        availablePrompts.splice(randomIndex, 1);
+        promptDisplay.textContent = selectedPrompt;
+        promptDisplay.style.textAlign = 'left';
+        updateStatus();
+        if (availablePrompts.length === 0) {
+            newPromptBtn.disabled = true;
+        }
+    }
+
+    function updateStatus() {
+        statusDisplay.textContent = `Prompts Remaining: ${availablePrompts.length} / ${totalPrompts}`;
+    }
+
+    newPromptBtn.addEventListener('click', getNewPrompt);
+    resetPromptsBtn.addEventListener('click', resetPrompts);
+    
+    // --- TIMER LOGIC ---
+    const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+    function playBeep(frequency, duration, type = 'sine') {
+        if (!audioCtx) return;
+        const oscillator = audioCtx.createOscillator();
+        const gainNode = audioCtx.createGain();
+        oscillator.connect(gainNode);
+        gainNode.connect(audioCtx.destination);
+        oscillator.type = type;
+        oscillator.frequency.value = frequency;
+        gainNode.gain.setValueAtTime(0, audioCtx.currentTime);
+        gainNode.gain.linearRampToValueAtTime(0.7, audioCtx.currentTime + 0.01);
+        oscillator.start(audioCtx.currentTime);
+        gainNode.gain.exponentialRampToValueAtTime(0.00001, audioCtx.currentTime + duration / 1000);
+        oscillator.stop(audioCtx.currentTime + duration / 1000);
+    }
+
+    const timers = {
+        topic: {
+            duration: 240, remaining: 240, state: 'idle', intervalId: null,
+            btnEl: document.getElementById('topic-timer-btn'),
+            originalText: 'Topic Task'
+        },
+        collab: {
+            duration: 240, remaining: 240, state: 'idle', intervalId: null,
+            btnEl: document.getElementById('collab-timer-btn'),
+            originalText: 'Collaborative Task'
+        },
+        convo: {
+            duration: 120, remaining: 120, state: 'idle', intervalId: null,
+            btnEl: document.getElementById('convo-timer-btn'),
+            originalText: 'Conversation Task'
+        }
+    };
+
+    function tick(timer) {
+        timer.remaining--;
+        
+        if (timer.remaining === 5) {
+            playBeep(880, 200); // Warning beep
+        }
+        if (timer.remaining <= 0) {
+            clearInterval(timer.intervalId);
+            timer.state = 'idle';
+            timer.btnEl.textContent = timer.originalText;
+            timer.btnEl.classList.remove('paused');
+            timer.remaining = timer.duration;
+            playBeep(660, 500); // End beep
+        }
+    }
+
+    function handleTimerClick(timerKey) {
+        const timer = timers[timerKey];
+        if (timer.state === 'running') {
+            timer.state = 'paused';
+            clearInterval(timer.intervalId);
+            timer.btnEl.textContent = 'Resume';
+            timer.btnEl.classList.add('paused');
+        } else {
+            if (timer.state === 'idle') {
+                playBeep(440, 200); // Start beep
+            }
+            timer.state = 'running';
+            timer.btnEl.textContent = 'Pause';
+            timer.btnEl.classList.remove('paused');
+            timer.intervalId = setInterval(() => tick(timer), 1000);
+        }
+    }
+    
+    function resetAllTimers() {
+        for (const key in timers) {
+            const timer = timers[key];
+            clearInterval(timer.intervalId);
+            timer.state = 'idle';
+            timer.remaining = timer.duration;
+            timer.btnEl.textContent = timer.originalText;
+            timer.btnEl.classList.remove('paused');
+        }
+    }
+
+    timers.topic.btnEl.addEventListener('click', () => handleTimerClick('topic'));
+    timers.collab.btnEl.addEventListener('click', () => handleTimerClick('collab'));
+    timers.convo.btnEl.addEventListener('click', () => handleTimerClick('convo'));
+    document.getElementById('reset-timers-btn').addEventListener('click', resetAllTimers);
+
+    // Initial setup
+    resetPrompts();
+    resetAllTimers();
+
+</script>
+
+</body>
+</html>
